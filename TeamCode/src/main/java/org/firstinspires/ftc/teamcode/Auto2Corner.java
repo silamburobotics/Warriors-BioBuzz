@@ -21,7 +21,7 @@ import com.qualcomm.robotcore.util.Range;
  * No camera and no AprilTag check; the 12 s is a fixed time.
  *
  * Move right 20 -> stay still until 12 s since the start of the move -> turret 27 deg left -> flywheel on at 2900 (gate open, intake off), wait 6 s
- *   -> intake on, wait 3 s (shot) -> gate closed -> left 20 -> back 10 -> turret 27 deg right (from where it is) -> stop everything.
+ *   -> intake on, wait 3 s (shot) -> gate closed -> left 20 -> back 10 -> turret back to its start angle -> stop everything.
  * Flywheel RPM is fixed at 2900 in this file (not from the battery). The turret must be at its CENTER (0 deg) home position when the auto starts.
  */
 @Config
@@ -34,7 +34,6 @@ public class Auto2Corner extends LinearOpMode {
     public static double SPINUP_WAIT_SEC = 6.0;   // flywheel on, gate already open, intake off
     public static double SHOOT_WAIT_SEC = 3.0;    // intake on, gate open: shooting
     public static double MOVE_RIGHT_IN = 20.0;    // first move: right
-    public static double TURRET_RIGHT_END_DEG = 35.0; // at the end the turret MOTOR turns this far RIGHT from wherever it is now (not back to an absolute 0)
     public static double TURRET_LEFT_DEG = 35.0;  // turret MOTOR turns this far LEFT (+ = left) from the 0 deg home. If it turns the wrong way, make it negative
     public static double MOVE_LEFT_IN = 20.0;     // after the shot: move left
     public static double MOVE_BACK_IN = 10.0;     // after the shot: move back
@@ -115,11 +114,11 @@ public class Auto2Corner extends LinearOpMode {
         }
         if (!opModeIsActive()) return;
 
-        // 3. Turret MOTOR turns 30 deg to the left from the 0 deg home position.
+        // 3. Turret MOTOR turns TURRET_LEFT_DEG to the left from where it is now. That starting angle is remembered, so the end can put it back exactly there.
+        int originalTurretTicks = (turret != null) ? turret.getCurrentPosition() : 0;
         if (turret != null) {
             double ticksPerDeg = (WarriorsConfig.TURRET_TICKS_PER_REV * WarriorsConfig.TURRET_GEAR_RATIO) / 360.0;
-            double deg = Range.clip(TURRET_LEFT_DEG, -WarriorsConfig.TURRET_MAX_ANGLE_DEG, WarriorsConfig.TURRET_MAX_ANGLE_DEG);
-            turret.setTargetPosition((int) Math.round(deg * ticksPerDeg));
+            turret.setTargetPosition(originalTurretTicks + (int) Math.round(TURRET_LEFT_DEG * ticksPerDeg));
             turret.setPower(WarriorsConfig.TURRET_MAX_POWER);
         }
 
@@ -130,15 +129,16 @@ public class Auto2Corner extends LinearOpMode {
         shiftSideways(drive, MOVE_LEFT_IN);        // 7. move left 20
         moveAlongHeading(drive, -MOVE_BACK_IN);    // 8. move back 10
 
-        // 9. Turret MOTOR turns 27 deg to the RIGHT from its current angle (a relative move, not "go to 0").
+        // 9. Turret MOTOR goes back to the angle it had BEFORE the left turn (the original start position).
         if (turret != null) {
-            double ticksPerDeg = (WarriorsConfig.TURRET_TICKS_PER_REV * WarriorsConfig.TURRET_GEAR_RATIO) / 360.0;
-            turret.setTargetPosition(turret.getCurrentPosition() - (int) Math.round(TURRET_RIGHT_END_DEG * ticksPerDeg));
+            turret.setTargetPosition(originalTurretTicks);
             turret.setPower(WarriorsConfig.TURRET_MAX_POWER);
-            // give the turret up to 2 s to finish the move before everything is stopped
+            // give the turret up to 3 s to get there before everything is stopped
             ElapsedTime turretTimer = new ElapsedTime();
-            while (opModeIsActive() && turret.isBusy() && turretTimer.seconds() < 2.0) {
+            while (opModeIsActive() && turret.isBusy() && turretTimer.seconds() < 3.0) {
                 updateFlywheel(flywheelTargetRPM);
+                telemetry.addData("Turret", "returning: %d -> %d ticks", turret.getCurrentPosition(), originalTurretTicks);
+                telemetry.update();
                 sleep(20);
             }
         }
@@ -196,7 +196,7 @@ public class Auto2Corner extends LinearOpMode {
         shooter1.setPower(0.0);
         shooter2.setPower(0.0);
         intake.setPower(0.0);
-        // (the turret has already made its move to the right in step 9)
+        // (the turret has already been sent back to its start angle in step 9)
         gate.setPosition(WarriorsConfig.CLOSED_POSITION);
         drive.setDrivePowers(new PoseVelocity2d(new Vector2d(0, 0), 0));
         telemetry.addData("Status", "Done - everything stopped");
