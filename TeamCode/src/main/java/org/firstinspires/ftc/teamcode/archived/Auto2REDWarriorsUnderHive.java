@@ -1,4 +1,6 @@
-package org.firstinspires.ftc.teamcode;
+package org.firstinspires.ftc.teamcode.archived;
+
+import org.firstinspires.ftc.teamcode.*;
 
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
@@ -27,8 +29,8 @@ import com.qualcomm.robotcore.util.Range;
  */
 @Disabled
 @Config
-@Autonomous(name = "2BLUEWarriorsUnderHive", group = "Auto")
-public class Auto2BLUEWarriorsUnderHive extends LinearOpMode {
+@Autonomous(name = "2REDWarriorsUnderHive", group = "Auto")
+public class Auto2REDWarriorsUnderHive extends LinearOpMode {
 
     public static double TAG_TIMEOUT_SEC = 8.0;   // give up looking for an AprilTag after this long and run the fallback sequence
     public static double FALLBACK_BACK_IN = 106.0;  // fallback: move back
@@ -76,7 +78,7 @@ public class Auto2BLUEWarriorsUnderHive extends LinearOpMode {
         } catch (Exception e) {
             intakeLiftRight = null;
         }
-        if (intakeLiftRight != null) intakeLiftRight.setPosition(WarriorsConfig.INTAKE_LIFT_RIGHT_UP_POS);
+        if (intakeLiftRight != null) intakeLiftRight.setPosition(WarriorsConfig.INTAKE_LIFT_UP_POS);
 
         // Flywheels
         shooter1 = hardwareMap.get(DcMotorEx.class, WarriorsConfig.MOTOR_1_NAME);
@@ -108,7 +110,7 @@ public class Auto2BLUEWarriorsUnderHive extends LinearOpMode {
         boolean tagFound = false;
         ElapsedTime tagTimer = new ElapsedTime();
         while (opModeIsActive() && tagTimer.seconds() < TAG_TIMEOUT_SEC) {
-            vision.update(false); // BLUE alliance AprilTags only (red tags are ignored)
+            vision.update(true); // RED alliance AprilTags only (blue tags are ignored)
             tagFound = vision.isTargetVisible();
             telemetry.addData("AprilTag", tagFound ? "DETECTED - starting" : "NOT DETECTED - waiting");
             telemetry.addData("Time", "%.1f / %.1f s", tagTimer.seconds(), TAG_TIMEOUT_SEC);
@@ -164,7 +166,7 @@ public class Auto2BLUEWarriorsUnderHive extends LinearOpMode {
 
         // Bring the right intake lift DOWN (same position as teleop's bumper-held DOWN).
         if (intakeLiftRight != null) {
-            intakeLiftRight.setPosition(WarriorsConfig.INTAKE_LIFT_RIGHT_DOWN_POS);
+            intakeLiftRight.setPosition(WarriorsConfig.INTAKE_LIFT_DOWN_POS);
         }
 
         // Move forward along the robot's current heading.
@@ -196,7 +198,7 @@ public class Auto2BLUEWarriorsUnderHive extends LinearOpMode {
 
         // Bring the right intake lift back UP.
         if (intakeLiftRight != null) {
-            intakeLiftRight.setPosition(WarriorsConfig.INTAKE_LIFT_RIGHT_UP_POS);
+            intakeLiftRight.setPosition(WarriorsConfig.INTAKE_LIFT_UP_POS);
         }
 
         // Shift right (sideways, heading held). Right of the robot's heading is (sin, -cos).
@@ -331,14 +333,14 @@ public class Auto2BLUEWarriorsUnderHive extends LinearOpMode {
 
     /**
      * Shake, then move the right lift up by LIFT_WIGGLE and back down by LIFT_WIGGLE, then shake again.
-     * "Up" is toward INTAKE_LIFT_RIGHT_UP_POS from the current DOWN position.
+     * "Up" is toward INTAKE_LIFT_UP_POS from the current DOWN position.
      */
     private void shakeWithLiftWiggle(MecanumDrive drive, Servo intakeLiftRight, double flywheelRPM) {
         shakeOnce(drive);
 
         if (intakeLiftRight != null && opModeIsActive()) {
-            double down = WarriorsConfig.INTAKE_LIFT_RIGHT_DOWN_POS;
-            double upDirection = WarriorsConfig.INTAKE_LIFT_RIGHT_UP_POS >= down ? 1.0 : -1.0;
+            double down = WarriorsConfig.INTAKE_LIFT_DOWN_POS;
+            double upDirection = WarriorsConfig.INTAKE_LIFT_UP_POS >= down ? 1.0 : -1.0;
             intakeLiftRight.setPosition(Range.clip(down + upDirection * LIFT_WIGGLE, 0.0, 1.0)); // up by 0.02
             holdFlywheel(flywheelRPM, LIFT_WIGGLE_MS / 1000.0, "Lift wiggle up");
             intakeLiftRight.setPosition(down); // down by 0.02 (back to the DOWN position)

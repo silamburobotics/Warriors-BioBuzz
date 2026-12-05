@@ -66,14 +66,20 @@ MecanumDrive {
 
         // drive model parameters
         // tuned with ForwardPushTest / LateralPushTest (100 in pushes)
-        public double inPerTick = 0.00293;
-        public double lateralInPerTick = inPerTick;
-        public double trackWidthTicks = 4939.462579153637;
+        /*public double inPerTick = 0.00293;*/
+        public double inPerTick = (double) 100 /34097;
+        //public double lateralInPerTick = inPerTick;
+        public double lateralInPerTick = 0.0019270020678864802;
+        //public double trackWidthTicks = 4939.462579153637;
+        public double trackWidthTicks = -5062.398014852135;
 
         // feedforward parameters (in tick units)
-        public double kS = 0.889;
-        public double kV = 0.000538;
-        public double kA = 0;
+        //public double kS = 0.889;
+        public double kS = 0.8674248410499659;
+        //public double kV = 0.000538;
+        public double kV = 0.0005293869613825796;
+
+        public double kA = 0.000001;
 
         // path profile parameters (in inches)
         // reduced 15% from the original 50 / -30 / 50 (autonomous only; the teleops do not use this class)
@@ -86,9 +92,9 @@ MecanumDrive {
         public double maxAngAccel = Math.PI * 0.85;
 
         // path controller gains
-        public double axialGain = 0.0;
+        public double axialGain = 3.0;
         public double lateralGain = 0.0;
-        public double headingGain = 0.0; // shared with turn
+        public double headingGain = 4.0; // shared with turn
 
         public double axialVelGain = 0.0;
         public double lateralVelGain = 0.0;

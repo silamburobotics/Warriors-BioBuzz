@@ -1,4 +1,6 @@
-package org.firstinspires.ftc.teamcode;
+package org.firstinspires.ftc.teamcode.archived;
+
+import org.firstinspires.ftc.teamcode.*;
 
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
@@ -18,25 +20,23 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
 /**
- * BLUE alliance, Start 2: park. Looks for a BLUE AprilTag for up to TAG_TIMEOUT_SEC first.
+ * RED alliance, Start 1: park. No AprilTag check.
  *
- * Found:     opening steps -> move back -> move left -> stop everything.
- * Not found: opening steps -> move back -> move left -> stop everything.
- * Opening steps: shooter on (gate already open, intake off) -> wait 3 s -> intake on, wait 3 s (shooting) -> gate closed.
+ * Shooter on (gate already open, intake off) -> wait 3 s -> intake on, wait 3 s (shooting) -> gate closed
+ * -> move right -> move back -> move right -> stop everything.
  */
+
 @Disabled
 @Config
-@Autonomous(name = "2BlueShootParkCamera", group = "Auto")
-public class Auto2BlueShootParkCamera extends LinearOpMode {
+@Autonomous(name = "1REDWarriorsPark", group = "Auto")
+public class Auto1REDWarriorsPark extends LinearOpMode {
 
-    public static double TAG_TIMEOUT_SEC = 15.0;  // look for a blue AprilTag for up to this long
-    public static double FLYWHEEL_RPM = 2860.0;   // auto shooter speed (teleop stays separate)
+    public static double FLYWHEEL_RPM = 2900.0;   // auto shooter speed (teleop stays separate)
     public static double SPINUP_WAIT_SEC = 3.0;   // flywheel on, gate already open, intake off
     public static double SHOOT_WAIT_SEC = 3.0;    // intake on, gate open: shooting
-    public static double FOUND_BACK_IN = 10.0;    // tag found: move back
-    public static double FOUND_LEFT_IN = 54.0;    // tag found: move left
-    public static double NOT_FOUND_BACK_IN = 10.0;   // tag not found: move back
-    public static double NOT_FOUND_LEFT_IN = 54.0;   // tag not found: move left
+    public static double FIRST_RIGHT_IN = 55.0;   // first sideways move to the right
+    public static double BACK_IN = 70.0;          // move back
+    public static double SECOND_RIGHT_IN = 20.0;  // second sideways move to the right
 
     private DcMotorEx shooter1;
     private DcMotorEx shooter2;
@@ -60,7 +60,6 @@ public class Auto2BlueShootParkCamera extends LinearOpMode {
         // Right intake lift servo: UP at INIT and stays UP for the whole auto. (skipped if it is not in the robot configuration)
         try {
             Servo intakeLiftRight = hardwareMap.get(Servo.class, WarriorsConfig.INTAKE_LIFT_RIGHT_NAME);
-            intakeLiftRight.setDirection(Servo.Direction.REVERSE);
             intakeLiftRight.setPosition(WarriorsConfig.INTAKE_LIFT_UP_POS);
         } catch (Exception ignored) {
             // no right lift servo configured
@@ -73,51 +72,24 @@ public class Auto2BlueShootParkCamera extends LinearOpMode {
         shooter2.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         shooter1.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         shooter2.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
-        shooter1.setDirection(DcMotorSimple.Direction.FORWARD);
+        shooter1.setDirection(WarriorsConfig.MOTOR_1_REVERSED
+                ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD);
         shooter2.setDirection(WarriorsConfig.MOTOR_2_REVERSED
                 ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD);
 
-        // Vision (Limelight 3A or Logitech C270, whichever is connected)
-        LimelightShooterSubsystem vision = new LimelightShooterSubsystem(hardwareMap);
-
-        telemetry.addData("Status", "Ready - 2 BLUE park");
+        telemetry.addData("Status", "Ready - 1 RED park (no tag check)");
         telemetry.update();
 
         waitForStart();
-        if (isStopRequested()) {
-            vision.stop();
-            return;
-        }
+        if (isStopRequested()) return;
 
         double flywheelRPM = FLYWHEEL_RPM;
 
-        // Look for a BLUE AprilTag for up to TAG_TIMEOUT_SEC. Stops looking as soon as one is found.
-        boolean tagFound = false;
-        ElapsedTime tagTimer = new ElapsedTime();
-        while (opModeIsActive() && tagTimer.seconds() < TAG_TIMEOUT_SEC) {
-            vision.update(false); // BLUE alliance AprilTags only (red tags are ignored)
-            tagFound = vision.isTargetVisible();
-            telemetry.addData("AprilTag", tagFound ? "DETECTED" : "NOT DETECTED - looking");
-            telemetry.addData("Time", "%.1f / %.1f s", tagTimer.seconds(), TAG_TIMEOUT_SEC);
-            telemetry.addData("Tags seen", vision.getTagsSeenSummary());
-            telemetry.update();
-            if (tagFound) break;
-            sleep(20);
-        }
-        vision.stop(); // done with the camera
-        if (!opModeIsActive()) return;
-
         runOpeningSteps(intake, gate, flywheelRPM);
 
-        if (tagFound) {
-            // ---------- Tag found ----------
-            moveAlongHeading(drive, -FOUND_BACK_IN);   // move back
-            shiftSideways(drive, FOUND_LEFT_IN);       // move left
-        } else {
-            // ---------- Tag not found ----------
-            moveAlongHeading(drive, -NOT_FOUND_BACK_IN);   // move back
-            shiftSideways(drive, NOT_FOUND_LEFT_IN);       // move left
-        }
+        shiftSideways(drive, -FIRST_RIGHT_IN);   // move right 30 in
+        moveAlongHeading(drive, -BACK_IN);       // move back 70 in
+        shiftSideways(drive, -SECOND_RIGHT_IN);  // move right 10 in
 
         stopEverything(drive, intake, gate);
     }

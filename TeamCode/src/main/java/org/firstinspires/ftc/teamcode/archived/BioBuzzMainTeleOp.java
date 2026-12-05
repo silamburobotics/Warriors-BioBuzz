@@ -1,4 +1,6 @@
-package org.firstinspires.ftc.teamcode;
+package org.firstinspires.ftc.teamcode.archived;
+
+import org.firstinspires.ftc.teamcode.*;
 
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
@@ -68,8 +70,6 @@ public class BioBuzzMainTeleOp extends LinearOpMode {
     public static String INTAKE_LIFT_RIGHT_NAME = "intakeLiftRight";
     public static double INTAKE_LIFT_UP_POS = 0.375;
     public static double INTAKE_LIFT_DOWN_POS = 0.77;
-    public static double INTAKE_LIFT_RIGHT_UP_POS = 0.375;
-    public static double INTAKE_LIFT_RIGHT_DOWN_POS = 0.78;
     public static boolean INTAKE_LIFT_RIGHT_REVERSED = true;
 
     // ==========================================
@@ -360,7 +360,7 @@ public class BioBuzzMainTeleOp extends LinearOpMode {
         // Set initial intake lift position to UP
         isIntakeLiftUp = true;
         if (intakeLiftLeft != null) intakeLiftLeft.setPosition(INTAKE_LIFT_UP_POS);
-        if (intakeLiftRight != null) intakeLiftRight.setPosition(INTAKE_LIFT_RIGHT_UP_POS);
+        if (intakeLiftRight != null) intakeLiftRight.setPosition(INTAKE_LIFT_UP_POS);
 
         // ==========================================
         // 3. SHOOTER FLYWHEEL MOTORS SETUP
@@ -452,11 +452,10 @@ public class BioBuzzMainTeleOp extends LinearOpMode {
 
             // --- Intake Lift Arms Control (Gamepad 1 - Left Bumper: hold = DOWN, release = UP) ---
             isIntakeLiftUp = !gamepad1.left_bumper;
-            double targetLeftLiftPos = isIntakeLiftUp ? INTAKE_LIFT_UP_POS : INTAKE_LIFT_DOWN_POS;
-            double targetRightLiftPos = isIntakeLiftUp ? INTAKE_LIFT_RIGHT_UP_POS : INTAKE_LIFT_RIGHT_DOWN_POS;
+            double targetLiftPos = isIntakeLiftUp ? INTAKE_LIFT_UP_POS : INTAKE_LIFT_DOWN_POS;
 
-            if (intakeLiftLeft != null) intakeLiftLeft.setPosition(targetLeftLiftPos);
-            if (intakeLiftRight != null) intakeLiftRight.setPosition(targetRightLiftPos);
+            if (intakeLiftLeft != null) intakeLiftLeft.setPosition(targetLiftPos);
+            if (intakeLiftRight != null) intakeLiftRight.setPosition(targetLiftPos);
 
             // ==========================================
             // B. INTAKE MOTOR CONTROLS (Gamepad 1 - Button A: Forward, Button B: Reverse)
@@ -691,8 +690,7 @@ public class BioBuzzMainTeleOp extends LinearOpMode {
             telemetry.addData("Mecanum Drive Powers", "LF:%.2f LB:%.2f RF:%.2f RB:%.2f",
                     leftFrontPower, leftBackPower, rightFrontPower, rightBackPower);
             telemetry.addData("Intake Motor (G1.A/B)", "%s (%.2f)", intakeMode.name(), currentIntakePower);
-            telemetry.addData("Intake Lift Arms (G1.LB)", isIntakeLiftUp ? "UP (L:%.2f | R:%.2f)" : "DOWN (L:%.2f | R:%.2f)",
-                    targetLeftLiftPos, targetRightLiftPos);
+            telemetry.addData("Intake Lift Arms (G1.LB)", isIntakeLiftUp ? "UP (%.2f)" : "DOWN (%.2f)", targetLiftPos, targetLiftPos);
 
             telemetry.addData("--- Vision & Shooter Status ---", "");
             if (visionSubsystem != null) {

@@ -18,7 +18,7 @@ import com.qualcomm.robotcore.util.Range;
 /**
  * RED alliance, Start 1: shoot, move, then run the path. NO camera and NO AprilTag check (use when the camera is not working).
  *
- * Opening: flywheel on (gate open) -> wait 2.5 -> intake on, wait 1 -> gate closed -> back 10 -> shift right 50
+ * Opening: flywheel on (gate open) -> wait 1 -> intake on, wait 1 -> gate closed -> back 10 -> shift right 50
  *   -> lift DOWN -> forward 8 -> wait 1 -> lift UP -> stop intake -> shift left 48 -> start intake.
  * Then: gate open, wait 1 -> shift right 34 -> gate closed -> back 30 -> turn cw 90 -> lift DOWN -> forward 12
  *   -> wait 2 -> back 12 -> lift UP -> shift right 50 -> forward 16.
@@ -28,29 +28,30 @@ import com.qualcomm.robotcore.util.Range;
 @Autonomous(name = "1Red", group = "Auto")
 public class Auto1Red extends LinearOpMode {
 
-    private double flywheelTargetRPM = WarriorsConfig.MID_BATTERY_RPM; // set from the battery at init
+    public static double FLYWHEEL_RPM = 2900.0;               // Fixed constant shooter RPM
+    private double flywheelTargetRPM = FLYWHEEL_RPM;
 
 
     // Opening
     public static double INITIAL_BACK_IN = 3.0;                // move back during spin-up before initial shooting
-    public static double SPINUP_WAIT_SEC = 2.5;
+    public static double SPINUP_WAIT_SEC = 1.0;
     public static double SHOOT_WAIT_SEC = 1.0;
     public static double OPEN_BACK_IN = 12.0;
-    public static double OPEN_SHIFT_RIGHT_IN = 65.5;
+    public static double OPEN_SHIFT_RIGHT_IN = 50;
     public static double OPEN_FORWARD_IN = 13.5;
     public static double OPEN_WAIT_SEC = 1.0;
-    public static double OPEN_SHIFT_LEFT_IN = 66.0;
+    public static double OPEN_SHIFT_LEFT_IN = 44.0;
 
     // Path (turn sign: + = anticlockwise, - = clockwise)
     public static double F_GATE_WAIT_SEC = 1.0;
-    public static double F_SHIFT_RIGHT_1_IN = 40.0;
-    public static double F_BACK_1_IN = 30.0;
-    public static double F_TURN_1_DEG = 90.0;         // anticlockwise 90
-    public static double F_FORWARD_1_IN = 17.0;
+    public static double F_SHIFT_RIGHT_1_IN = 28.0;
+    public static double F_BACK_1_IN = 32.0;
+    public static double F_TURN_1_DEG = -90.0;         // anticlockwise 90
+    public static double F_FORWARD_1_IN = 12.0;
     public static double F_WAIT_1_SEC = 2.0;
-    public static double F_BACK_2_IN = 12.0;
-    public static double F_SHIFT_RIGHT_2_IN = 62.0;
-    public static double F_FORWARD_2_IN = 20.0;
+    public static double F_BACK_2_IN = 15.0;
+    public static double F_SHIFT_RIGHT_2_IN = 48.0;
+    public static double F_FORWARD_2_IN = 18.0;
 
 
     private DcMotorEx shooter1;
@@ -59,8 +60,8 @@ public class Auto1Red extends LinearOpMode {
 
     @Override
     public void runOpMode() {
-        // Flywheel speed from battery voltage (read once at init; 2860 if unreadable)
-        flywheelTargetRPM = WarriorsConfig.getBatteryAdjustedRPM(hardwareMap);
+        // Fixed constant shooter RPM
+        flywheelTargetRPM = FLYWHEEL_RPM;
 
         // Drive (Road Runner + Pinpoint)
         MecanumDrive drive = new MecanumDrive(hardwareMap, new Pose2d(0, 0, 0));
@@ -105,13 +106,13 @@ public class Auto1Red extends LinearOpMode {
                 ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD);
 
         telemetry.addData("Status", "Ready - RED Start 1 shoot garden shoot flower shoot park");
-        telemetry.addData("Flywheel RPM (battery)", "%.0f", flywheelTargetRPM);
+        telemetry.addData("Flywheel Target RPM", "%.0f", flywheelTargetRPM);
         telemetry.update();
+        double rpm = FLYWHEEL_RPM;
 
         waitForStart();
         if (isStopRequested()) return;
 
-        double rpm = flywheelTargetRPM;
 
         // ---------- Opening ----------
         updateFlywheel(rpm);                                                  // 1. flywheel on, gate already open
@@ -135,9 +136,9 @@ public class Auto1Red extends LinearOpMode {
         holdFlywheel(rpm, F_GATE_WAIT_SEC, "Gate open");
         shiftSideways(drive, -F_SHIFT_RIGHT_1_IN);
         gate.setPosition(WarriorsConfig.CLOSED_POSITION);
+        liftDown(intakeLiftLeft, intakeLiftRight);
         moveAlongHeading(drive, -F_BACK_1_IN);
         turnDegrees(drive, F_TURN_1_DEG);
-        liftDown(intakeLiftLeft, intakeLiftRight);
         moveAlongHeading(drive, F_FORWARD_1_IN);
         holdFlywheel(rpm, F_WAIT_1_SEC, "Waiting");
         moveAlongHeading(drive, -F_BACK_2_IN);
@@ -204,7 +205,7 @@ public class Auto1Red extends LinearOpMode {
     private void runWithFlywheel(Action action) {
         boolean running = true;
         while (opModeIsActive() && running) {
-            updateFlywheel(flywheelTargetRPM);
+            updateFlywheel(FLYWHEEL_RPM);
             TelemetryPacket packet = new TelemetryPacket();
             running = action.run(packet);
             FtcDashboard.getInstance().sendTelemetryPacket(packet);

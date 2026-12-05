@@ -1,4 +1,6 @@
-package org.firstinspires.ftc.teamcode;
+package org.firstinspires.ftc.teamcode.archived;
+
+import org.firstinspires.ftc.teamcode.*;
 
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
@@ -17,21 +19,21 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
 /**
- * BLUE alliance, Start 1: shoot, then run Sequence A (blue tag found) or Sequence B (no blue tag).
+ * RED alliance, Start 1: shoot, then run Sequence A (red tag found) or Sequence B (no red tag).
  *
  * Shared steps: shooter on (gate already open, intake off) -> wait -> intake on, wait (shooting) -> gate closed
  *   -> turn clockwise -> forward -> back -> turn anticlockwise (right lift stays UP).
- * Then look for a BLUE AprilTag for up to TAG_TIMEOUT_SEC (not at the start, where it would always be found).
+ * Then look for a RED AprilTag for up to TAG_TIMEOUT_SEC (not at the start, where it would always be found).
  * A (tag found): open gate -> wait -> drive back -> shift right.
  * B (no tag):    drive back -> turn 180 -> open gate -> wait -> shift left.
  */
 @Disabled
 
 @Config
-@Autonomous(name = "1BLUEWarriorsUnderHive", group = "Auto")
-public class Auto1BLUEWarriorsUnderHive extends LinearOpMode {
+@Autonomous(name = "1REDWarriorsUnderHive", group = "Auto")
+public class Auto1REDWarriorsUnderHive extends LinearOpMode {
 
-    public static double TAG_TIMEOUT_SEC = 2.0;       // after the shared steps, look for a blue AprilTag for this long; if none, run sequence B
+    public static double TAG_TIMEOUT_SEC = 2.0;       // after the shared steps, look for a red AprilTag for this long; if none, run sequence B
     public static double FLYWHEEL_RPM = 2900.0;       // auto shooter speed (teleop stays separate)
     public static double SPINUP_WAIT_SEC = 3.0;       // flywheel on, gate already open, intake off
     public static double SHOOT_WAIT_SEC = 3.0;        // intake on, gate open: shooting
@@ -73,7 +75,7 @@ public class Auto1BLUEWarriorsUnderHive extends LinearOpMode {
         } catch (Exception e) {
             intakeLiftRight = null;
         }
-        if (intakeLiftRight != null) intakeLiftRight.setPosition(WarriorsConfig.INTAKE_LIFT_RIGHT_UP_POS);
+        if (intakeLiftRight != null) intakeLiftRight.setPosition(WarriorsConfig.INTAKE_LIFT_UP_POS);
 
         // Flywheels
         shooter1 = hardwareMap.get(DcMotorEx.class, WarriorsConfig.MOTOR_1_NAME);
@@ -90,7 +92,7 @@ public class Auto1BLUEWarriorsUnderHive extends LinearOpMode {
         // Vision (Limelight 3A or Logitech C270, whichever is connected)
         LimelightShooterSubsystem vision = new LimelightShooterSubsystem(hardwareMap);
 
-        telemetry.addData("Status", "Ready - BLUE Start 1 auto");
+        telemetry.addData("Status", "Ready - RED Start 1 auto");
         telemetry.update();
 
         waitForStart();
@@ -136,13 +138,13 @@ public class Auto1BLUEWarriorsUnderHive extends LinearOpMode {
                             .build());
         }
 
-        // Step 9: NOW look for a BLUE AprilTag for up to TAG_TIMEOUT_SEC (not at the start, since it would always be found then).
+        // Step 9: NOW look for a RED AprilTag for up to TAG_TIMEOUT_SEC (not at the start, since it would always be found then).
         // The flywheel keeps running while we look. Found -> sequence A, not found -> sequence B.
         boolean tagFound = false;
         ElapsedTime tagTimer = new ElapsedTime();
         while (opModeIsActive() && tagTimer.seconds() < TAG_TIMEOUT_SEC) {
             updateFlywheel(flywheelRPM);
-            vision.update(false); // BLUE alliance AprilTags only (red tags are ignored)
+            vision.update(true); // RED alliance AprilTags only (blue tags are ignored)
             tagFound = vision.isTargetVisible();
             telemetry.addData("AprilTag", tagFound ? "DETECTED - sequence A" : "NOT DETECTED - looking");
             telemetry.addData("Time", "%.1f / %.1f s", tagTimer.seconds(), TAG_TIMEOUT_SEC);
@@ -155,7 +157,7 @@ public class Auto1BLUEWarriorsUnderHive extends LinearOpMode {
         if (!opModeIsActive()) return;
 
         if (tagFound) {
-            // ---------- Sequence A: blue tag found ----------
+            // ---------- Sequence A: red tag found ----------
             // Step 11: open gate (with the kick), wait, drive back, then shift right.
             if (opModeIsActive()) {
                 openGateWithKick(gate, flywheelRPM);
@@ -175,7 +177,7 @@ public class Auto1BLUEWarriorsUnderHive extends LinearOpMode {
                                 .build());
             }
         } else {
-            // ---------- Sequence B: no blue tag ----------
+            // ---------- Sequence B: no red tag ----------
             // Drive back, turn 180, open gate (with the kick), wait, then shift left.
             moveAlongHeading(drive, -B_BACK_IN);
 

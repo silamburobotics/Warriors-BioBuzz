@@ -25,7 +25,6 @@ import com.qualcomm.robotcore.util.Range;
  *   -> wait 1 s -> back 8 -> lift UP -> right 12 -> forward 8
  *   -> gate open, wait 3 s (second shot) -> gate closed -> back 8 -> left 50 -> stop everything.
  */
-@Disabled
 @Config
 @Autonomous(name = "2RedFlower", group = "Auto")
 public class Auto2RedFlower extends LinearOpMode {

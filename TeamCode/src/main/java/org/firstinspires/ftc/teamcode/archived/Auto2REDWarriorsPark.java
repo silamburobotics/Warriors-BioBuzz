@@ -1,4 +1,6 @@
-package org.firstinspires.ftc.teamcode;
+package org.firstinspires.ftc.teamcode.archived;
+
+import org.firstinspires.ftc.teamcode.*;
 
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
@@ -25,19 +27,18 @@ import com.qualcomm.robotcore.util.Range;
  * Opening steps: shooter on (gate already open, intake off) -> wait 3 s -> intake on, wait 3 s (shooting) -> gate closed.
  */
 @Disabled
-
 @Config
-@Autonomous(name = "2ShootPark", group = "Auto")
-public class Auto2ShootPark extends LinearOpMode {
+@Autonomous(name = "2REDWarriorsPark", group = "Auto")
+public class Auto2REDWarriorsPark extends LinearOpMode {
 
-    public static double TAG_TIMEOUT_SEC = 15.0;  // look for a red AprilTag for up to this long
-    public static double FLYWHEEL_RPM = 2900.0;   // auto shooter speed (teleop stays separate)
+    public static double TAG_TIMEOUT_SEC = 10.0;  // look for a red AprilTag for up to this long
+    public static double FLYWHEEL_RPM = 2870.0;   // auto shooter speed (teleop stays separate)
     public static double SPINUP_WAIT_SEC = 3.0;   // flywheel on, gate already open, intake off
     public static double SHOOT_WAIT_SEC = 3.0;    // intake on, gate open: shooting
-    public static double FOUND_BACK_IN = 10.0;    // tag found: move back
-    public static double FOUND_LEFT_IN = 54.0;    // tag found: move left
-    public static double NOT_FOUND_BACK_IN = 10.0;   // tag not found: move back
-    public static double NOT_FOUND_LEFT_IN = 54.0;   // tag not found: move left
+    public static double FOUND_BACK_IN = 20.0;    // tag found: move back
+    public static double FOUND_LEFT_IN = 64.0;    // tag found: move left
+    public static double NOT_FOUND_BACK_IN = 20.0;   // tag not found: move back
+    public static double NOT_FOUND_LEFT_IN = 64.0;   // tag not found: move left
 
     private DcMotorEx shooter1;
     private DcMotorEx shooter2;
@@ -61,7 +62,7 @@ public class Auto2ShootPark extends LinearOpMode {
         // Right intake lift servo: UP at INIT and stays UP for the whole auto. (skipped if it is not in the robot configuration)
         try {
             Servo intakeLiftRight = hardwareMap.get(Servo.class, WarriorsConfig.INTAKE_LIFT_RIGHT_NAME);
-            intakeLiftRight.setPosition(WarriorsConfig.INTAKE_LIFT_RIGHT_UP_POS);
+            intakeLiftRight.setPosition(WarriorsConfig.INTAKE_LIFT_UP_POS);
         } catch (Exception ignored) {
             // no right lift servo configured
         }
@@ -73,7 +74,8 @@ public class Auto2ShootPark extends LinearOpMode {
         shooter2.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         shooter1.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         shooter2.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
-        shooter1.setDirection(DcMotorSimple.Direction.FORWARD);
+        shooter1.setDirection(WarriorsConfig.MOTOR_1_REVERSED
+                ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD);
         shooter2.setDirection(WarriorsConfig.MOTOR_2_REVERSED
                 ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD);
 

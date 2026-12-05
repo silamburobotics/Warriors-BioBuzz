@@ -18,17 +18,16 @@ import com.qualcomm.robotcore.util.Range;
 /**
  * RED alliance, Start 1: shoot, move, look for a RED AprilTag, then run the Tag Found or Tag Not Found path.
  *
- * Opening: flywheel on (gate open) -> wait 2.5 -> intake on, wait 1 -> gate closed -> back 10 -> shift right 50
- *   -> lift DOWN -> forward 8 -> wait 1 -> lift UP -> stop intake -> shift left 48 -> start intake -> look for a RED AprilTag during that move (up to 2 s from its start).
- * Found:     gate open, wait 1 -> shift right 34 -> gate closed -> back 30 -> turn cw 90 -> lift DOWN -> forward 12
- *   -> wait 2 -> back 12 -> lift UP -> shift right 50 -> forward 16.
+ * Opening: flywheel on (gate open) -> back 3 -> wait 1 -> intake on, wait 1 -> gate closed -> back 12 -> shift right 65.5
+ *   -> lift DOWN -> forward 13.5 -> wait 1 -> lift UP -> stop intake -> shift left 66 -> start intake -> look for a RED AprilTag during that move (up to 2 s from its start).
+ * Found:     gate open, wait 1 -> shift right 40 -> gate closed -> back 30 -> turn ccw 90 -> lift DOWN -> forward 17
+ *   -> wait 2 -> back 12 -> lift UP -> shift right 62 -> forward 20.
  * Not found (turret motor moves to a fixed 20 deg left, no auto-aim): shift right 34 -> back 100 -> shift left 20 -> turn 180 -> lift DOWN -> forward 12 -> flywheel -100 RPM -> gate open, wait 1
  *   -> forward 6 -> wait 1 -> back 20 -> lift UP -> turret back to 0 -> turn cw 60 -> back 30.
  * The turret auto-aims at the MIDDLE of the red LEFT (31,32) and RIGHT (35,36) tag sets when both are visible (re-centers to 0 deg if the tags are lost). Turret must start centered.
  * Intake and flywheel run to the end. Flywheel RPM comes from the battery voltage (2860 if unreadable).
  */
 import com.qualcomm.robotcore.eventloop.opmode.Disabled;
-@Disabled
 @Config
 @Autonomous(name = "1RedCamera", group = "Auto")
 public class Auto1RedCamera extends LinearOpMode {
@@ -41,24 +40,25 @@ public class Auto1RedCamera extends LinearOpMode {
     public static boolean AUTO_AIM_ENABLED = true;    // turret auto-aims at the RED AprilTag whenever it is visible (set false to disable)
 
     // Opening (both outcomes)
-    public static double SPINUP_WAIT_SEC = 2.5;
+    public static double INITIAL_BACK_IN = 3.0;                // move back during spin-up before initial shooting
+    public static double SPINUP_WAIT_SEC = 1.0;
     public static double SHOOT_WAIT_SEC = 1.0;
-    public static double OPEN_BACK_IN = 10.0;
-    public static double OPEN_SHIFT_RIGHT_IN = 50.0;
-    public static double OPEN_FORWARD_IN = 8.0;
+    public static double OPEN_BACK_IN = 12.0;
+    public static double OPEN_SHIFT_RIGHT_IN = 65.5;
+    public static double OPEN_FORWARD_IN = 13.5;
     public static double OPEN_WAIT_SEC = 1.0;
-    public static double OPEN_SHIFT_LEFT_IN = 48.0;
+    public static double OPEN_SHIFT_LEFT_IN = 66.0;
 
     // Tag FOUND (turn sign: + = anticlockwise, - = clockwise)
     public static double F_GATE_WAIT_SEC = 1.0;
-    public static double F_SHIFT_RIGHT_1_IN = 34.0;
+    public static double F_SHIFT_RIGHT_1_IN = 40.0;
     public static double F_BACK_1_IN = 30.0;
-    public static double F_TURN_1_DEG = -90.0;        // clockwise 90
-    public static double F_FORWARD_1_IN = 12.0;
+    public static double F_TURN_1_DEG = 90.0;         // anticlockwise 90
+    public static double F_FORWARD_1_IN = 17.0;
     public static double F_WAIT_1_SEC = 2.0;
     public static double F_BACK_2_IN = 12.0;
-    public static double F_SHIFT_RIGHT_2_IN = 50.0;
-    public static double F_FORWARD_2_IN = 16.0;
+    public static double F_SHIFT_RIGHT_2_IN = 62.0;
+    public static double F_FORWARD_2_IN = 20.0;
 
     // Tag NOT found
     public static double N_SHIFT_RIGHT_IN = 28.0;
@@ -164,7 +164,8 @@ public class Auto1RedCamera extends LinearOpMode {
 
         // ---------- Opening (both outcomes) ----------
         updateFlywheel(rpm);                                                  // 1. flywheel on, gate already open
-        holdFlywheel(rpm, SPINUP_WAIT_SEC, "Spinning up");                    // 2. wait for spin-up
+        moveAlongHeading(drive, -INITIAL_BACK_IN);                            // 2. move back WHILE flywheel spins up
+        holdFlywheel(rpm, SPINUP_WAIT_SEC, "Spinning up");                    //    wait for remaining spin-up
         intake.setPower(WarriorsConfig.INTAKE_POWER);                         // 3. intake on
         holdFlywheel(rpm, SHOOT_WAIT_SEC, "Shooting (gate already open)");    //    wait while shooting
         gate.setPosition(WarriorsConfig.CLOSED_POSITION);                     // 4. gate closed

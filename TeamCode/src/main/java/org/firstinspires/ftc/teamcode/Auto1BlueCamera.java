@@ -29,7 +29,6 @@ import com.qualcomm.robotcore.util.Range;
  */
 import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 
-@Disabled
 @Config
 @Autonomous(name = "1BlueCamera", group = "Auto")
 public class Auto1BlueCamera extends LinearOpMode {

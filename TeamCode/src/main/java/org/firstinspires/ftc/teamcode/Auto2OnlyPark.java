@@ -20,7 +20,6 @@ import com.qualcomm.robotcore.hardware.Servo;
  *
  * Move back -> move left -> stop everything.
  */
-@Disabled
 @Config
 @Autonomous(name = "2OnlyPark", group = "Auto")
 public class Auto2OnlyPark extends LinearOpMode {

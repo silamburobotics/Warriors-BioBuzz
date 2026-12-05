@@ -1,4 +1,6 @@
-package org.firstinspires.ftc.teamcode;
+package org.firstinspires.ftc.teamcode.archived;
+
+import org.firstinspires.ftc.teamcode.*;
 
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
@@ -17,36 +19,35 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
 /**
- * BLUE alliance, Start 1: shoot, move, then look for a BLUE AprilTag and park depending on the result.
+ * BLUE alliance, Start 1: shoot, then run Sequence A (blue tag found) or Sequence B (no blue tag).
  *
- * Shooter on (gate already open, intake off) -> wait -> intake on, wait 1 s (shooting) -> gate closed
- *   -> back 8 -> shift right 50 -> forward 10 -> shift left 3 -> shift right 4 -> wait 2 s -> shift left 48
- *   -> look for a BLUE AprilTag (up to 2 s)
- *   Found:     open gate, wait 1 s, then shift right 34 -> drive back 80 -> shift right 18.
- *   Not found: shift right 34 -> drive back 80 -> shift right 18.
- * Intake and flywheel run to the end.
+ * Shared steps: shooter on (gate already open, intake off) -> wait -> intake on, wait (shooting) -> gate closed
+ *   -> turn clockwise -> forward -> back -> turn anticlockwise (right lift stays UP).
+ * Then look for a BLUE AprilTag for up to TAG_TIMEOUT_SEC (not at the start, where it would always be found).
+ * A (tag found): open gate -> wait -> drive back -> shift right.
+ * B (no tag):    drive back -> turn 180 -> open gate -> wait -> shift left.
  */
 @Disabled
-@Config
-@Autonomous(name = "1BlueShootGardenShootParkCamera", group = "Auto")
-public class Auto1BlueShootGardenShootParkCamera extends LinearOpMode {
 
-    public static double TAG_TIMEOUT_SEC = 2.0;       // look for a blue AprilTag for up to this long (after the shift left 48)
-    public static double FLYWHEEL_RPM = 2860.0;       // auto shooter speed (teleop stays separate)
+@Config
+@Autonomous(name = "1BLUEWarriorsUnderHive", group = "Auto")
+public class Auto1BLUEWarriorsUnderHive extends LinearOpMode {
+
+    public static double TAG_TIMEOUT_SEC = 2.0;       // after the shared steps, look for a blue AprilTag for this long; if none, run sequence B
+    public static double FLYWHEEL_RPM = 2900.0;       // auto shooter speed (teleop stays separate)
     public static double SPINUP_WAIT_SEC = 3.0;       // flywheel on, gate already open, intake off
-    public static double SHOOT_WAIT_SEC = 1.0;        // intake on, gate open: shooting
-    public static double FIRST_BACK_IN = 8.0;                  // move back after the gate closes
-    public static double FIRST_SHIFT_RIGHT_IN = 50.0;          // shift right
-    public static double FIRST_FORWARD_IN = 10.0;               // move forward after the shift right
-    public static double SMALL_SHIFT_LEFT_IN = 3.0;            // small shift left
-    public static double SMALL_SHIFT_RIGHT_IN = 4.0;           // small shift right
-    public static double MID_WAIT_SEC = 2.0;                   // wait before the big shift left
-    public static double MID_BACK_IN = 2.0;                    // move back after the wait, before the big shift left
-    public static double BIG_SHIFT_LEFT_IN = 48.0;             // shift left
-    public static double FOUND_WAIT_SEC = 1.0;                 // tag found: wait after opening the gate
-    public static double SHIFT_RIGHT_IN = 34.0;      // first shift right (both outcomes)
-    public static double BACK_IN = 80.0;             // drive back (both outcomes)
-    public static double SECOND_SHIFT_RIGHT_IN = 18.0; // final shift right (both outcomes)
+    public static double SHOOT_WAIT_SEC = 3.0;        // intake on, gate open: shooting
+    public static double START_TURN_CLOCKWISE_DEG = 89.0;      // turn clockwise after the gate closes
+    public static double LIFT_MOVE_FORWARD_IN = 50.0;          // forward move after the turn
+    public static double LIFT_MOVE_BACK_IN = 48.0;             // come back the same distance
+    public static double END_TURN_ANTICLOCKWISE_DEG = 94.0;    // turn back anticlockwise
+    public static double A_WAIT_SEC = 3.0;                     // sequence A: wait after opening the gate
+    public static double A_BACK_IN = 100.0;                    // sequence A: drive back
+    public static double A_SHIFT_RIGHT_IN = 55.0;              // sequence A: final sideways shift to the right
+    public static double B_BACK_IN = 100.0;                    // sequence B: drive back
+    public static double B_TURN_ANTICLOCKWISE_DEG = 180.0;     // sequence B: turn after driving back
+    public static double B_WAIT_SEC = 3.0;                     // sequence B: wait after opening the gate
+    public static double B_SHIFT_LEFT_IN = 55.0;               // sequence B: final sideways shift to the left
 
     private DcMotorEx shooter1;
     private DcMotorEx shooter2;
@@ -71,9 +72,6 @@ public class Auto1BlueShootGardenShootParkCamera extends LinearOpMode {
         Servo intakeLiftRight;
         try {
             intakeLiftRight = hardwareMap.get(Servo.class, WarriorsConfig.INTAKE_LIFT_RIGHT_NAME);
-            if (intakeLiftRight != null) {
-                intakeLiftRight.setDirection(Servo.Direction.REVERSE);
-            }
         } catch (Exception e) {
             intakeLiftRight = null;
         }
@@ -86,14 +84,15 @@ public class Auto1BlueShootGardenShootParkCamera extends LinearOpMode {
         shooter2.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         shooter1.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         shooter2.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
-        shooter1.setDirection(DcMotorSimple.Direction.FORWARD);
+        shooter1.setDirection(WarriorsConfig.MOTOR_1_REVERSED
+                ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD);
         shooter2.setDirection(WarriorsConfig.MOTOR_2_REVERSED
                 ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD);
 
         // Vision (Limelight 3A or Logitech C270, whichever is connected)
         LimelightShooterSubsystem vision = new LimelightShooterSubsystem(hardwareMap);
 
-        telemetry.addData("Status", "Ready - BLUE Start 1 camera auto");
+        telemetry.addData("Status", "Ready - BLUE Start 1 auto");
         telemetry.update();
 
         waitForStart();
@@ -117,37 +116,37 @@ public class Auto1BlueShootGardenShootParkCamera extends LinearOpMode {
         // Step 4: gate closed.
         gate.setPosition(WarriorsConfig.CLOSED_POSITION);
 
-        // Step 5: move back.
-        moveAlongHeading(drive, -FIRST_BACK_IN);
+        // Step 5: turn clockwise (Road Runner counterclockwise is positive, so the angle is negated).
+        if (opModeIsActive()) {
+            runWithFlywheel(
+                    drive.actionBuilder(drive.localizer.getPose())
+                            .turn(-Math.toRadians(START_TURN_CLOCKWISE_DEG))
+                            .build());
+        }
 
-        // Step 6: shift right.
-        shiftSideways(drive, -FIRST_SHIFT_RIGHT_IN);
+        // Step 6: move forward along the robot's current heading (the right lift stays UP the whole time).
+        moveAlongHeading(drive, LIFT_MOVE_FORWARD_IN);
 
-        // Step 7: move forward.
-        moveAlongHeading(drive, FIRST_FORWARD_IN);
+        // Step 7: come back the same distance.
+        moveAlongHeading(drive, -LIFT_MOVE_BACK_IN);
 
-        // Step 8: shift left a little, then right a little.
-        shiftSideways(drive, SMALL_SHIFT_LEFT_IN);
-        shiftSideways(drive, -SMALL_SHIFT_RIGHT_IN);
+        // Step 8: turn anticlockwise.
+        if (opModeIsActive()) {
+            runWithFlywheel(
+                    drive.actionBuilder(drive.localizer.getPose())
+                            .turn(Math.toRadians(END_TURN_ANTICLOCKWISE_DEG))
+                            .build());
+        }
 
-        // Step 9: wait (flywheel keeps running).
-        holdFlywheel(flywheelRPM, MID_WAIT_SEC, "Waiting");
-
-        // Step 9b: move back a little before the big shift left.
-        moveAlongHeading(drive, -MID_BACK_IN);
-
-        // Step 10: shift left.
-        shiftSideways(drive, BIG_SHIFT_LEFT_IN);
-
-        // Step 11: look for a BLUE AprilTag for up to TAG_TIMEOUT_SEC. Stops looking as soon as one is found.
-        // The flywheel keeps running while we look.
+        // Step 9: NOW look for a BLUE AprilTag for up to TAG_TIMEOUT_SEC (not at the start, since it would always be found then).
+        // The flywheel keeps running while we look. Found -> sequence A, not found -> sequence B.
         boolean tagFound = false;
         ElapsedTime tagTimer = new ElapsedTime();
         while (opModeIsActive() && tagTimer.seconds() < TAG_TIMEOUT_SEC) {
             updateFlywheel(flywheelRPM);
             vision.update(false); // BLUE alliance AprilTags only (red tags are ignored)
             tagFound = vision.isTargetVisible();
-            telemetry.addData("AprilTag", tagFound ? "DETECTED" : "NOT DETECTED - looking");
+            telemetry.addData("AprilTag", tagFound ? "DETECTED - sequence A" : "NOT DETECTED - looking");
             telemetry.addData("Time", "%.1f / %.1f s", tagTimer.seconds(), TAG_TIMEOUT_SEC);
             telemetry.addData("Tags seen", vision.getTagsSeenSummary());
             telemetry.update();
@@ -157,21 +156,61 @@ public class Auto1BlueShootGardenShootParkCamera extends LinearOpMode {
         vision.stop(); // done with the camera
         if (!opModeIsActive()) return;
 
-        // Tag found: open the gate and wait first. Tag not found: skip this.
         if (tagFound) {
-            gate.setPosition(WarriorsConfig.OPEN_POSITION);
-            holdFlywheel(flywheelRPM, FOUND_WAIT_SEC, "Tag found: waiting (gate open)");
-        }
+            // ---------- Sequence A: blue tag found ----------
+            // Step 11: open gate (with the kick), wait, drive back, then shift right.
+            if (opModeIsActive()) {
+                openGateWithKick(gate, flywheelRPM);
+            }
+            holdFlywheel(flywheelRPM, A_WAIT_SEC, "Sequence A: waiting (gate open)");
+            moveAlongHeading(drive, -A_BACK_IN);
 
-        // Both outcomes: shift right, drive back, shift right.
-        shiftSideways(drive, -SHIFT_RIGHT_IN);
-        moveAlongHeading(drive, -BACK_IN);
-        shiftSideways(drive, -SECOND_SHIFT_RIGHT_IN);
+            // Shift right (sideways, heading held). Right of the robot's heading is (sin, -cos).
+            if (opModeIsActive()) {
+                Pose2d here = drive.localizer.getPose();
+                double heading = here.heading.toDouble();
+                runWithFlywheel(
+                        drive.actionBuilder(here)
+                                .strafeTo(new Vector2d(
+                                        here.position.x + A_SHIFT_RIGHT_IN * Math.sin(heading),
+                                        here.position.y - A_SHIFT_RIGHT_IN * Math.cos(heading)))
+                                .build());
+            }
+        } else {
+            // ---------- Sequence B: no blue tag ----------
+            // Drive back, turn 180, open gate (with the kick), wait, then shift left.
+            moveAlongHeading(drive, -B_BACK_IN);
+
+            if (opModeIsActive()) {
+                runWithFlywheel(
+                        drive.actionBuilder(drive.localizer.getPose())
+                                .turn(Math.toRadians(B_TURN_ANTICLOCKWISE_DEG))
+                                .build());
+            }
+
+            if (opModeIsActive()) {
+                openGateWithKick(gate, flywheelRPM);
+            }
+            holdFlywheel(flywheelRPM, B_WAIT_SEC, "Sequence B: waiting (gate open)");
+
+            // Shift left (sideways, heading held). Left of the robot's heading is (-sin, cos).
+            if (opModeIsActive()) {
+                Pose2d here = drive.localizer.getPose();
+                double heading = here.heading.toDouble();
+                runWithFlywheel(
+                        drive.actionBuilder(here)
+                                .strafeTo(new Vector2d(
+                                        here.position.x - B_SHIFT_LEFT_IN * Math.sin(heading),
+                                        here.position.y + B_SHIFT_LEFT_IN * Math.cos(heading)))
+                                .build());
+            }
+        }
 
         // Intake and flywheel keep running until the period ends.
         while (opModeIsActive()) {
             double rpm1 = updateFlywheel(flywheelRPM);
-            telemetry.addData("Status", tagFound ? "Tag found - done, intake and flywheel running" : "No tag - done, intake and flywheel running");
+            telemetry.addData("Status", tagFound ? "Sequence A done - intake and flywheel running"
+                    : "Sequence B done - intake and flywheel running");
             telemetry.addData("Flywheel RPM", "target %.0f | measured %.0f", flywheelRPM, rpm1);
             telemetry.update();
             sleep(20);
@@ -191,17 +230,11 @@ public class Auto1BlueShootGardenShootParkCamera extends LinearOpMode {
                         .build());
     }
 
-    /** Sideways move with the heading held: positive = LEFT, negative = RIGHT. Left of the heading is (-sin, cos). */
-    private void shiftSideways(MecanumDrive drive, double leftInches) {
-        if (!opModeIsActive()) return;
-        Pose2d here = drive.localizer.getPose();
-        double heading = here.heading.toDouble();
-        runWithFlywheel(
-                drive.actionBuilder(here)
-                        .strafeTo(new Vector2d(
-                                here.position.x - leftInches * Math.sin(heading),
-                                here.position.y + leftInches * Math.cos(heading)))
-                        .build());
+    /** Opens the gate with a kick: goes to GATE_KICK_POSITION for GATE_KICK_MS, then settles at OPEN_POSITION. */
+    private void openGateWithKick(Servo gate, double flywheelRPM) {
+        gate.setPosition(WarriorsConfig.GATE_KICK_POSITION);
+        holdFlywheel(flywheelRPM, WarriorsConfig.GATE_KICK_MS / 1000.0, "Gate kick");
+        gate.setPosition(WarriorsConfig.OPEN_POSITION);
     }
 
     /** Like Actions.runBlocking, but keeps the flywheel control loop running while the action runs. */

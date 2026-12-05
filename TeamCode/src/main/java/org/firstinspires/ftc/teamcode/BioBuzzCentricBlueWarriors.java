@@ -92,10 +92,9 @@ public class BioBuzzCentricBlueWarriors extends LinearOpMode {
 
         // Set initial intake lift position to UP by default
         isIntakeLiftUp = true;
-        double initLeftPos = WarriorsConfig.INTAKE_LIFT_UP_POS;
-        double initRightPos = WarriorsConfig.INTAKE_LIFT_RIGHT_UP_POS;
-        if (intakeLiftLeft != null) intakeLiftLeft.setPosition(initLeftPos);
-        if (intakeLiftRight != null) intakeLiftRight.setPosition(initRightPos);
+        double initPos = WarriorsConfig.INTAKE_LIFT_UP_POS;
+        if (intakeLiftLeft != null) intakeLiftLeft.setPosition(initPos);
+        if (intakeLiftRight != null) intakeLiftRight.setPosition(initPos);
 
         // 3. Axon Gate & Shifter Servos
         Servo axonGateServo = hardwareMap.get(Servo.class, WarriorsConfig.GATE_SERVO);
@@ -133,7 +132,7 @@ public class BioBuzzCentricBlueWarriors extends LinearOpMode {
             telemetry.addData("Status", "Initialized BLUE ALLIANCE WARRIORS Program!");
             telemetry.addData("Camera Hardware", visionSubsystem.getCameraName());
             telemetry.addData("Active Alliance", "BLUE ALLIANCE (Tags 39, 40, 43, 44)");
-            telemetry.addData("Intake Lift State", "DEFAULT UP (Left: %.2f | Right: %.2f)", WarriorsConfig.INTAKE_LIFT_UP_POS, initRightPos);
+            telemetry.addData("Intake Lift State", "DEFAULT UP (%.2f)", WarriorsConfig.INTAKE_LIFT_UP_POS);
             telemetry.addData("Gate State", "CLOSED (%.2f)", WarriorsConfig.CLOSED_POSITION);
             telemetry.addData("Shifter State", "CLOSED (%.2f)", WarriorsConfig.SHIFTER_CLOSED_POSITION);
             telemetry.addData("Turret State", "CENTER HOME (0°)");

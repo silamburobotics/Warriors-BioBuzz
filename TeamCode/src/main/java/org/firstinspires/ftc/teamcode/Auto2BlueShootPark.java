@@ -24,7 +24,6 @@ import com.qualcomm.robotcore.util.Range;
  * Not found: opening steps -> move back -> move left -> stop everything.
  * Opening steps: shooter on (gate already open, intake off) -> wait 3 s -> intake on, wait 3 s (shooting) -> gate closed.
  */
-@Disabled
 @Config
 @Autonomous(name = "2BlueShootPark", group = "Auto")
 public class Auto2BlueShootPark extends LinearOpMode {

@@ -8,7 +8,6 @@ import com.acmerobotics.roadrunner.Pose2d;
 import com.acmerobotics.roadrunner.PoseVelocity2d;
 import com.acmerobotics.roadrunner.Vector2d;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
-import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
@@ -18,30 +17,37 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
 /**
- * RED alliance, Start 1: park. No AprilTag check.
+ * Start 2 corner: move right, wait until 12 s have passed since the start of the move, shoot, then move away.
+ * No camera and no AprilTag check; the 12 s is a fixed time.
  *
- * Shooter on (gate already open, intake off) -> wait 3 s -> intake on, wait 3 s (shooting) -> gate closed
- * -> move right -> move back -> move right -> stop everything.
+ * Move right 20 -> stay still until 12 s since the start of the move -> turret 27 deg left -> flywheel on at 2900 (gate open, intake off), wait 6 s
+ *   -> intake on, wait 3 s (shot) -> gate closed -> left 20 -> back 10 -> turret back to 0 -> stop everything.
+ * Flywheel RPM is fixed at 2900 in this file (not from the battery). The turret must be at its CENTER (0 deg) home position when the auto starts.
  */
-
-@Disabled
 @Config
-@Autonomous(name = "1ShootPark", group = "Auto")
-public class Auto1ShootPark extends LinearOpMode {
+@Autonomous(name = "2Corner", group = "Auto")
+public class Auto2Corner extends LinearOpMode {
 
-    public static double FLYWHEEL_RPM = 2900.0;   // auto shooter speed (teleop stays separate)
-    public static double SPINUP_WAIT_SEC = 3.0;   // flywheel on, gate already open, intake off
+    public static double WAIT_TOTAL_SEC = 12.0;   // the robot waits until this many seconds have passed since the start of the first move
+    public static double FLYWHEEL_RPM = 3050.0;   // fixed flywheel speed for this auto only (not from the battery)
+    private double flywheelTargetRPM = FLYWHEEL_RPM;
+    public static double SPINUP_WAIT_SEC = 6.0;   // flywheel on, gate already open, intake off
     public static double SHOOT_WAIT_SEC = 3.0;    // intake on, gate open: shooting
-    public static double FIRST_RIGHT_IN = 38.0;   // first sideways move to the right
-    public static double BACK_IN = 80.0;          // move back
-    public static double SECOND_RIGHT_IN = 18.0;  // second sideways move to the right
+    public static double MOVE_RIGHT_IN = 17.0;    // first move: right
+    public static double TURRET_LEFT_DEG = 35.0;  // turret MOTOR turns this far LEFT (+ = left) from the 0 deg home. If it turns the wrong way, make it negative
+    public static double MOVE_LEFT_IN = 17.0;     // after the shot: move left
+    public static double MOVE_BACK_IN = 10.0;     // after the shot: move back
 
     private DcMotorEx shooter1;
     private DcMotorEx shooter2;
+    private DcMotorEx turret;                            // null if the turret is not in the robot configuration
     private double smoothedTargetRPM = 0.0;
+    private boolean flywheelOn = false;                  // the flywheel stays OFF until the flywheel step
 
     @Override
     public void runOpMode() {
+        // Flywheel speed is fixed (FLYWHEEL_RPM = 3000), not read from the battery.
+        flywheelTargetRPM = FLYWHEEL_RPM;
         // Drive (Road Runner + Pinpoint)
         MecanumDrive drive = new MecanumDrive(hardwareMap, new Pose2d(0, 0, 0));
 
@@ -58,7 +64,8 @@ public class Auto1ShootPark extends LinearOpMode {
         // Right intake lift servo: UP at INIT and stays UP for the whole auto. (skipped if it is not in the robot configuration)
         try {
             Servo intakeLiftRight = hardwareMap.get(Servo.class, WarriorsConfig.INTAKE_LIFT_RIGHT_NAME);
-            intakeLiftRight.setPosition(WarriorsConfig.INTAKE_LIFT_RIGHT_UP_POS);
+            intakeLiftRight.setDirection(Servo.Direction.REVERSE);
+            intakeLiftRight.setPosition(WarriorsConfig.INTAKE_LIFT_UP_POS);
         } catch (Exception ignored) {
             // no right lift servo configured
         }
@@ -74,19 +81,67 @@ public class Auto1ShootPark extends LinearOpMode {
         shooter2.setDirection(WarriorsConfig.MOTOR_2_REVERSED
                 ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD);
 
-        telemetry.addData("Status", "Ready - 1 RED park (no tag check)");
+        // Turret, same setup as teleop. The turret must be at its CENTER home position when the auto starts.
+        try {
+            turret = hardwareMap.get(DcMotorEx.class, WarriorsConfig.TURRET_NAME);
+            turret.setDirection(WarriorsConfig.TURRET_REVERSED ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD);
+            turret.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+            turret.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+            turret.setTargetPosition(0);
+            turret.setMode(DcMotor.RunMode.RUN_TO_POSITION);
+            turret.setPower(WarriorsConfig.TURRET_MAX_POWER);
+        } catch (Exception e) {
+            turret = null;
+        }
+
+        telemetry.addData("Status", "Ready - 2 corner (fixed %.0f RPM, no camera)", FLYWHEEL_RPM);
         telemetry.update();
 
         waitForStart();
         if (isStopRequested()) return;
 
-        double flywheelRPM = FLYWHEEL_RPM;
+        double flywheelRPM = flywheelTargetRPM;
 
+        // 1. Move right 20 in (the timer starts now).
+        ElapsedTime waitTimer = new ElapsedTime();
+        shiftSideways(drive, -MOVE_RIGHT_IN);
+
+        // 2. Stay still until WAIT_TOTAL_SEC (15 s) has passed since the start of the move. No tag check, time only.
+        while (opModeIsActive() && waitTimer.seconds() < WAIT_TOTAL_SEC) {
+            telemetry.addData("Waiting", "%.1f / %.1f s", waitTimer.seconds(), WAIT_TOTAL_SEC);
+            telemetry.update();
+            sleep(20);
+        }
+        if (!opModeIsActive()) return;
+
+        // 3. Turret MOTOR turns 30 deg to the left from the 0 deg home position.
+        if (turret != null) {
+            double ticksPerDeg = (WarriorsConfig.TURRET_TICKS_PER_REV * WarriorsConfig.TURRET_GEAR_RATIO) / 360.0;
+            double deg = Range.clip(TURRET_LEFT_DEG, -WarriorsConfig.TURRET_MAX_ANGLE_DEG, WarriorsConfig.TURRET_MAX_ANGLE_DEG);
+            turret.setTargetPosition((int) Math.round(deg * ticksPerDeg));
+            turret.setPower(WarriorsConfig.TURRET_MAX_POWER);
+        }
+
+        // 4-6. Flywheel on (gate open, intake off), wait 6 s -> intake on, wait 3 s (shot) -> gate closed.
+        flywheelOn = true;
         runOpeningSteps(intake, gate, flywheelRPM);
 
-        shiftSideways(drive, -FIRST_RIGHT_IN);   // move right 38 in
-        moveAlongHeading(drive, -BACK_IN);       // move back 82 in
-        shiftSideways(drive, -SECOND_RIGHT_IN);  // move right 18 in
+        shiftSideways(drive, MOVE_LEFT_IN);        // 7. move left 20
+        moveAlongHeading(drive, -MOVE_BACK_IN);    // 8. move back 10
+
+        // 9. Turret MOTOR goes back to the 0 deg home position.
+        if (turret != null) {
+            turret.setTargetPosition(0);
+            turret.setPower(WarriorsConfig.TURRET_MAX_POWER);
+            // give the turret up to 2 s to get back to 0 before everything is stopped
+            ElapsedTime turretTimer = new ElapsedTime();
+            while (opModeIsActive() && turret.isBusy() && turretTimer.seconds() < 2.0) {
+                updateFlywheel(flywheelTargetRPM);
+                sleep(20);
+            }
+        }
+
+        // 10. stop everything
 
         stopEverything(drive, intake, gate);
     }
@@ -139,6 +194,7 @@ public class Auto1ShootPark extends LinearOpMode {
         shooter1.setPower(0.0);
         shooter2.setPower(0.0);
         intake.setPower(0.0);
+        // (the turret has already been sent back to 0 deg in step 9)
         gate.setPosition(WarriorsConfig.CLOSED_POSITION);
         drive.setDrivePowers(new PoseVelocity2d(new Vector2d(0, 0), 0));
         telemetry.addData("Status", "Done - everything stopped");
@@ -149,7 +205,7 @@ public class Auto1ShootPark extends LinearOpMode {
     private void runWithFlywheel(Action action) {
         boolean running = true;
         while (opModeIsActive() && running) {
-            updateFlywheel(FLYWHEEL_RPM);
+            updateFlywheel(flywheelOn ? flywheelTargetRPM : 0.0); // flywheel stays off during the first move
             TelemetryPacket packet = new TelemetryPacket();
             running = action.run(packet);
             FtcDashboard.getInstance().sendTelemetryPacket(packet);
