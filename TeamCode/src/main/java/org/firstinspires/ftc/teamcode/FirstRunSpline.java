@@ -21,24 +21,58 @@ import com.qualcomm.robotcore.util.Range;
  *
  * Sequence:
  * 1. Move 3 inches rearward
- * 2. Shoot 4 balls with CONSTANT 2900 RPM
- * 3. Trajectory with Spline heading towards the right (11" rearward, 50" right, 13" forward)
- * 4. Stop all mechanisms
+ * 2. Shoot 4 balls at FLYWHEEL_RPM (3050)
+ * 3. Trajectory with Spline heading towards the right (13" rearward, 48" right, 15" forward);
+ *    flower intake lowers + intake motor starts at the middle (waypoint)
+ * 4. Wait 1 s to pick balls
+ * 5. Second Spline Trajectory (12" rearward, 12" left with -45 degree turn)
+ * 6. Shoot second batch of balls at FLYWHEEL_RPM_2 (3150)
+ * 7. Third Spline Trajectory with intake ON (rearward arc to field (30, -30) turning -45 deg, then to (24, -52));
+ *    keep intake motor running 1 s after
+ * 8. Fourth Spline Trajectory to finish (12" rearward, 45" right, 12" forward);
+ *    flower intake lifts UP at the middle (waypoint)
+ * 9. Stop all mechanisms
  */
 @Config
 @Autonomous(name = "FirstRunSpline", group = "Auto")
 public class FirstRunSpline extends LinearOpMode {
 
     // --- Config Parameters ---
-    public static double FLYWHEEL_RPM = 2900.0;       // Target RPM (default 2900)
+    public static double FLYWHEEL_RPM = 3000.0;       // Target RPM for first shot
+    public static double FLYWHEEL_RPM_2 = 3090.0;     // Target RPM for second shot
     public static double REARWARD_INIT_IN = 3.0;      // Move 3 inches rearward before shooting
     public static double SPINUP_WAIT_SEC = 2.0;       // Flywheel spin-up wait time
     public static double SHOOT_WAIT_SEC = 3.0;        // Intake ON + Gate OPEN duration for 4 balls
+    public static double SHOOT_WAIT_SEC_2 = 3.0;      // Duration for second shot after trajectory 2
+    public static double PICKUP_WAIT_SEC = 1.0;       // Intake wait after trajectory 1 to pick balls
+    public static double INTAKE_AFTER_THIRD_SEC = 1.0; // Keep intake running after trajectory 3
 
-    // Trajectory Offsets (11 in rearward, 50 in right, 13 in forward)
-    public static double SPLINE_REARWARD_IN = 11.0;   // 11 in rearward
-    public static double SPLINE_RIGHT_IN = 50.0;      // 50 in right (-Y in RoadRunner)
-    public static double SPLINE_FORWARD_IN = 13.0;    // 13 in forward
+    // First Spline Trajectory Offsets (13 in rearward, 48 in right, 15 in forward)
+    public static double SPLINE_REARWARD_IN = 13.0;   // 13 in rearward (+2)
+    public static double SPLINE_RIGHT_IN = 48.0;      // 48 in right (-Y in RoadRunner)
+    public static double SPLINE_FORWARD_IN = 13.0;    // 15 in forward (+2 to compensate, same end X)
+
+    // Second Spline Trajectory Offsets (12 in rearward, 12 in left, 45 degree turn)
+    public static double SECOND_SPLINE_REARWARD_IN = 12.0; // 12 in rearward
+    public static double SECOND_SPLINE_LEFT_IN = 12.0;     // 12 in left (+Y in RoadRunner)
+    public static double SECOND_SPLINE_TURN_DEG = -45.0;   // 45 degree right turn (CW = negative)
+
+    // Robot start pose on the field (must match where the robot is placed; same as MeepMeep)
+    public static double START_X = 60.0;
+    public static double START_Y = -16.0;
+    public static double START_HEADING_DEG = 0.0;
+
+    // Third Spline Trajectory (field coordinates): rearward arc to intake point, then to end point
+    public static double THIRD_SPLINE_TURN_DEG = -45.0;    // 45 degree right turn during the arc (CW = negative)
+    public static double THIRD_INTAKE_X = 30.0;            // intake point (field)
+    public static double THIRD_INTAKE_Y = -30.0;
+    public static double THIRD_END_X = 24.0;               // end point (field)
+    public static double THIRD_END_Y = -52.0;
+
+    // Fourth Spline Trajectory Offsets (12 in rearward, 45 in right, 12 in forward), robot-relative
+    public static double FOURTH_SPLINE_REARWARD_IN = 12.0;
+    public static double FOURTH_SPLINE_RIGHT_IN = 45.0;
+    public static double FOURTH_SPLINE_FORWARD_IN = 12.0;
 
     // --- Hardware Subsystem References ---
     private MecanumDrive drive;
@@ -50,28 +84,49 @@ public class FirstRunSpline extends LinearOpMode {
     private DcMotorEx shooter1;
     private DcMotorEx shooter2;
     private double smoothedTargetRPM = 0.0;
+    private double activeTargetRPM = 0.0;   // RPM the flywheel holds while driving
 
     @Override
     public void runOpMode() {
         // 1. Hardware Initialization
         initializeHardware();
 
-        telemetry.addData("Status", "Ready - FirstRunSpline (Constant %.0f RPM)", FLYWHEEL_RPM);
+        telemetry.addData("Status", "Ready - FirstRunSpline (%.0f / %.0f RPM)", FLYWHEEL_RPM, FLYWHEEL_RPM_2);
         telemetry.update();
 
         waitForStart();
         if (isStopRequested()) return;
+        activeTargetRPM = FLYWHEEL_RPM;
 
         // STEP 1: Move 3 inches rearward
         moveAlongHeading(-REARWARD_INIT_IN);
 
-        // STEP 2: Shoot 4 balls with constant RPM
+        // STEP 2: Shoot 4 balls at FLYWHEEL_RPM, then spin toward FLYWHEEL_RPM_2 for the next shot
         shootFourBalls();
+        activeTargetRPM = FLYWHEEL_RPM_2;
 
-        // STEP 3: Spline Trajectory towards right (11" rearward, 50" right, 13" forward)
+        // STEP 3: Spline Trajectory towards right (13" rearward, 48" right, 15" forward)
         executeSplineTrajectory();
 
-        // STEP 4: Stop all mechanisms
+        // STEP 4: Wait to pick balls (intake was lowered + started mid trajectory 1)
+        holdFlywheel(activeTargetRPM, PICKUP_WAIT_SEC, "Picking balls");
+
+        // STEP 5: Second Spline Trajectory (12" rearward, 12" left, with 45 degree turn)
+        executeSecondSplineTrajectory();
+
+        // STEP 6: Shoot second batch of balls
+        shootAfterSecondTrajectory();
+
+        // STEP 7: Third Spline Trajectory with intake ON, then keep intaking 1 s
+        intake.setPower(WarriorsConfig.INTAKE_POWER); // gate stays closed to hold balls
+        executeThirdSplineTrajectory();
+        holdFlywheel(activeTargetRPM, INTAKE_AFTER_THIRD_SEC, "Intake after trajectory 3");
+        intake.setPower(0.0);
+
+        // STEP 8: Fourth Spline Trajectory to finish (12" rearward, 45" right, 12" forward)
+        executeFourthSplineTrajectory();
+
+        // STEP 9: Stop all mechanisms
         stopEverything();
     }
 
@@ -88,7 +143,8 @@ public class FirstRunSpline extends LinearOpMode {
 
     /** 1. Initialize Mecanum Drive & Localizer */
     private void initDrive() {
-        drive = new MecanumDrive(hardwareMap, new Pose2d(0, 0, 0));
+        drive = new MecanumDrive(hardwareMap,
+                new Pose2d(START_X, START_Y, Math.toRadians(START_HEADING_DEG)));
     }
 
     /** 2. Initialize Intake Motor, Gate, Hood Shifter, and Dual Lift Servos */
@@ -169,19 +225,118 @@ public class FirstRunSpline extends LinearOpMode {
         intake.setPower(0.0);
     }
 
-    /** Step 3: Curve along spline towards right (11" rearward, 50" right, 13" forward). */
+    /** Step 3: Curve along spline towards right (13" rearward, 48" right, 15" forward). */
     private void executeSplineTrajectory() {
         Pose2d currentPose = drive.localizer.getPose();
-        double startX = currentPose.position.x;
-        double startY = currentPose.position.y;
+        double h = currentPose.heading.toDouble();
 
-        Vector2d waypoint = new Vector2d(startX - SPLINE_REARWARD_IN, startY - (SPLINE_RIGHT_IN * 0.5));
-        Vector2d targetPos = new Vector2d(startX - SPLINE_REARWARD_IN + SPLINE_FORWARD_IN, startY - SPLINE_RIGHT_IN);
+        // Offsets are robot-relative (forward, left), rotated by the current heading (matches MeepMeep)
+        Vector2d waypoint = currentPose.position.plus(
+                rotate(-SPLINE_REARWARD_IN, -SPLINE_RIGHT_IN * 0.5, h));
+        Vector2d targetPos = currentPose.position.plus(
+                rotate(-SPLINE_REARWARD_IN + SPLINE_FORWARD_IN, -SPLINE_RIGHT_IN, h));
 
         runWithFlywheel(
                 drive.actionBuilder(currentPose)
-                        .splineToConstantHeading(waypoint, Math.toRadians(-90.0))
-                        .splineToConstantHeading(targetPos, Math.toRadians(0.0))
+                        .setTangent(h + Math.toRadians(180.0)) // start moving rearward, not forward
+                        .splineToConstantHeading(waypoint, h + Math.toRadians(-90.0))
+                        // Waypoint is the middle of this trajectory: lower flower intake + start intake
+                        // motor here (runs in parallel, robot does not stop)
+                        .afterDisp(0.0, this::lowerAndStartIntake)
+                        .splineToConstantHeading(targetPos, h + Math.toRadians(0.0))
+                        .build()
+        );
+    }
+
+    /** Step 8: Fourth Spline Trajectory (12" rearward, 45" right, 12" forward), robot-relative. */
+    private void executeFourthSplineTrajectory() {
+        Pose2d currentPose = drive.localizer.getPose();
+        double h = currentPose.heading.toDouble();
+
+        Vector2d waypoint = currentPose.position.plus(
+                rotate(-FOURTH_SPLINE_REARWARD_IN, -FOURTH_SPLINE_RIGHT_IN * 0.5, h));
+        Vector2d targetPos = currentPose.position.plus(
+                rotate(-FOURTH_SPLINE_REARWARD_IN + FOURTH_SPLINE_FORWARD_IN, -FOURTH_SPLINE_RIGHT_IN, h));
+
+        runWithFlywheel(
+                drive.actionBuilder(currentPose)
+                        .setTangent(h + Math.toRadians(180.0)) // start moving rearward
+                        .splineToConstantHeading(waypoint, h + Math.toRadians(-90.0))
+                        // LIFT UP FLOWER INTAKE: waypoint is the middle of this trajectory;
+                        // runs in parallel, robot does not stop
+                        .afterDisp(0.0, this::liftUp)
+                        .splineToConstantHeading(targetPos, h + Math.toRadians(0.0))
+                        .build()
+        );
+    }
+
+    /** Rotates a robot-relative (forward, left) offset into the field frame. */
+    private static Vector2d rotate(double fwd, double left, double heading) {
+        return new Vector2d(
+                fwd * Math.cos(heading) - left * Math.sin(heading),
+                fwd * Math.sin(heading) + left * Math.cos(heading));
+    }
+
+    /** Lower flower intake and start intake motor (called mid trajectory 1). */
+    private void lowerAndStartIntake() {
+        liftDown();
+        intake.setPower(WarriorsConfig.INTAKE_POWER);
+    }
+
+    /** Step 5: Second Spline Trajectory (12" rearward, 12" left, with 45 degree turn). */
+    private void executeSecondSplineTrajectory() {
+        Pose2d currentPose = drive.localizer.getPose();
+        double startX = currentPose.position.x;
+        double startY = currentPose.position.y;
+        double startHeading = currentPose.heading.toDouble();
+
+        double dx = -SECOND_SPLINE_REARWARD_IN * Math.cos(startHeading) - SECOND_SPLINE_LEFT_IN * Math.sin(startHeading);
+        double dy = -SECOND_SPLINE_REARWARD_IN * Math.sin(startHeading) + SECOND_SPLINE_LEFT_IN * Math.cos(startHeading);
+
+        Vector2d targetPos = new Vector2d(startX + dx, startY + dy);
+        double targetHeading = startHeading + Math.toRadians(SECOND_SPLINE_TURN_DEG);
+        double tangentAngle = Math.atan2(dy, dx);
+
+        runWithFlywheel(
+                drive.actionBuilder(currentPose)
+                        .setTangent(startHeading + Math.toRadians(180.0)) // start moving rearward
+                        .splineToSplineHeading(new Pose2d(targetPos, targetHeading), tangentAngle)
+                        .build()
+        );
+    }
+
+    /** Step 6: Open gate and shoot second batch of balls while intake runs. */
+    private void shootAfterSecondTrajectory() {
+        gate.setPosition(WarriorsConfig.OPEN_POSITION);
+        intake.setPower(WarriorsConfig.INTAKE_POWER);
+        holdFlywheel(FLYWHEEL_RPM_2, SHOOT_WAIT_SEC_2, "Shooting second batch");
+
+        gate.setPosition(WarriorsConfig.CLOSED_POSITION);
+        intake.setPower(0.0);
+    }
+
+    /**
+     * Step 7: Third Spline Trajectory (field coordinates):
+     * smooth arc moving rearward to the intake point while turning THIRD_SPLINE_TURN_DEG at a
+     * steady rate, arriving moving straight rearward; then reverse and drive straight to the end point.
+     */
+    private void executeThirdSplineTrajectory() {
+        Pose2d currentPose = drive.localizer.getPose();
+        double startHeading = currentPose.heading.toDouble();
+        double endHeading = startHeading + Math.toRadians(THIRD_SPLINE_TURN_DEG);
+
+        Vector2d intakePos = new Vector2d(THIRD_INTAKE_X, THIRD_INTAKE_Y);
+        Vector2d endPos = new Vector2d(THIRD_END_X, THIRD_END_Y);
+        double returnTangent = Math.atan2(endPos.y - intakePos.y, endPos.x - intakePos.x);
+
+        runWithFlywheel(
+                drive.actionBuilder(currentPose)
+                        .setTangent(startHeading + Math.toRadians(180.0)) // start moving rearward
+                        // Linear heading = steady turn, no overshoot; arrive moving straight rearward
+                        .splineToLinearHeading(new Pose2d(intakePos, endHeading), endHeading + Math.PI)
+                        // Reverse: stop at the intake point, then drive straight to the end point
+                        .setTangent(returnTangent)
+                        .splineToConstantHeading(endPos, returnTangent)
                         .build()
         );
     }
@@ -223,7 +378,7 @@ public class FirstRunSpline extends LinearOpMode {
     private void runWithFlywheel(Action action) {
         boolean running = true;
         while (opModeIsActive() && running) {
-            updateFlywheel(FLYWHEEL_RPM);
+            updateFlywheel(activeTargetRPM);
             TelemetryPacket packet = new TelemetryPacket();
             running = action.run(packet);
             FtcDashboard.getInstance().sendTelemetryPacket(packet);
@@ -242,7 +397,7 @@ public class FirstRunSpline extends LinearOpMode {
         }
     }
 
-    /** Step 4: Stop all drive motors, intake, and flywheels. */
+    /** Step 9: Stop all drive motors, intake, and flywheels. */
     private void stopEverything() {
         smoothedTargetRPM = 0.0;
         shooter1.setPower(0.0);

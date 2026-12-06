@@ -28,7 +28,7 @@ import com.qualcomm.robotcore.util.Range;
 @Autonomous(name = "1Red", group = "Auto")
 public class Auto1Red extends LinearOpMode {
 
-    public static double FLYWHEEL_RPM = 2900.0;               // Fixed constant shooter RPM
+    public static double FLYWHEEL_RPM = 3000.0;               // Fixed constant shooter RPM
     private double flywheelTargetRPM = FLYWHEEL_RPM;
 
 
