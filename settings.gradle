@@ -18,3 +18,4 @@ rootProject.name = 'BioBuzz'
 
 include ':FtcRobotController'
 include ':TeamCode'
+include ':MeepMeepTesting'
