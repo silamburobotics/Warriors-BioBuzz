@@ -17,7 +17,7 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
 /**
- * AUTO 2 TIP BLUE.
+ * AUTO 2 TIP BLUE CORNER.
  * TRAVEL copied from the Strikers Auto1BlueCamera (moves, turret positions, lift/intake timing, tag search).
  * SHOOTING kept from Warriors Auto1Red (2270 RPM, custom flywheel control, wait-until-steady, gate closed during spin-up).
  * The ROBOT never turns 45 deg: only the TURRET turns (35 deg right) so the camera can see the tags.
@@ -37,8 +37,8 @@ import com.qualcomm.robotcore.util.Range;
  * Turret must start CENTERED. Intake and flywheel run to the end.
  */
 @Config
-@Autonomous(name = "2TipBlue", group = "Auto")
-public class Auto2TipBlue extends LinearOpMode {
+@Autonomous(name = "2TipBlueCorner", group = "Auto")
+public class Auto2TipBlueCorner extends LinearOpMode {
 
     // ================= SHOOTING (Warriors, unchanged) =================
     public static double FLYWHEEL_RPM = 2270.0;               // Real shooter RPM (tuned in TuningFirstShot)
@@ -174,7 +174,7 @@ public class Auto2TipBlue extends LinearOpMode {
         // Limelight (only used for the tag search)
         vision = new LimelightShooterSubsystem(hardwareMap);
 
-        telemetry.addData("Status", "Ready - 2 TIP BLUE (Strikers travel, Warriors shooting)");
+        telemetry.addData("Status", "Ready - 2 TIP BLUE CORNER (Strikers travel, Warriors shooting)");
         telemetry.addData("Camera", vision.getCameraName());
         telemetry.addData("Turret", turret != null ? "holding at center (0 ticks)" : "NOT FOUND - not held");
         telemetry.addData("Flywheel Target RPM", "%.0f", FLYWHEEL_RPM);
