@@ -255,6 +255,7 @@ public class Auto2TipBlueCorner extends LinearOpMode {
             waitForFlywheelReady(tippedRPM, READY_TIMEOUT_SEC, "Tipped: recovering speed");
             gate.setPosition(WarriorsConfig.OPEN_POSITION);
             holdFlywheel(tippedRPM, TIPPED_SHOOT_SEC, "Tipped: shooting");
+            moveAlongHeading(drive, -N_BACK_GATE_OPEN_IN, tippedRPM);         // back 35 (gate still open)
         }
         vision.stop();
 
