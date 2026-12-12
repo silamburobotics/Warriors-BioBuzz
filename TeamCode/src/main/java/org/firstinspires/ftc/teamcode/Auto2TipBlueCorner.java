@@ -60,7 +60,7 @@ public class Auto2TipBlueCorner extends LinearOpMode {
 
     public static double SHOOT_WAIT_SEC = 1.0;                // first shot: gate open this long
     public static double F_GATE_WAIT_SEC = 1.0;               // 2nd shot (tag found): gate open this long
-    public static double TIPPED_SHOOT_SEC = 1.0;              // tipped shot: gate open this long
+    public static double TIPPED_SHOOT_SEC = 1.5;              // tipped shot: gate open this long
 
     // ================= TRAVEL (Strikers Auto1BlueCamera) =================
     // Opening
@@ -255,14 +255,6 @@ public class Auto2TipBlueCorner extends LinearOpMode {
             waitForFlywheelReady(tippedRPM, READY_TIMEOUT_SEC, "Tipped: recovering speed");
             gate.setPosition(WarriorsConfig.OPEN_POSITION);
             holdFlywheel(tippedRPM, TIPPED_SHOOT_SEC, "Tipped: shooting");
-            moveAlongHeading(drive, -N_BACK_GATE_OPEN_IN, tippedRPM);         // back 35 (gate still open)
-            holdFlywheel(tippedRPM, N_WAIT_SEC, "Tipped: waiting");
-            gate.setPosition(WarriorsConfig.CLOSED_POSITION);
-            moveAlongHeading(drive, -N_BACK_2_IN);                            // back 20
-            liftUp(intakeLiftLeft, intakeLiftRight);
-            turretHoldDeg = 0.0;                                              // turret back to center
-            turnDegrees(drive, N_TURN_2_DEG);                                 // turn -60
-            moveAlongHeading(drive, -N_BACK_3_IN);                            // back 35
         }
         vision.stop();
 
