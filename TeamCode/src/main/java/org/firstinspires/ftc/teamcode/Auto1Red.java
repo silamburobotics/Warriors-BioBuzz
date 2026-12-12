@@ -27,6 +27,7 @@ import com.qualcomm.robotcore.util.Range;
  * Intake and flywheel run to the end. Intake arms remain DOWN once lowered.
  */
 @Config
+
 @Autonomous(name = "1Red", group = "Auto")
 public class Auto1Red extends LinearOpMode {
 

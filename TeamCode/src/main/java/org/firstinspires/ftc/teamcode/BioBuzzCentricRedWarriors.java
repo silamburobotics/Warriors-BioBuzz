@@ -39,11 +39,17 @@ public class BioBuzzCentricRedWarriors extends LinearOpMode {
     public static double KI = 0.0005;                    // removes the last bit of steady error
     public static double I_ZONE_RPM = 150.0;             // only build up KI when within this many RPM of target
     public static double READY_TOLERANCE_RPM = 25.0;     // telemetry shows READY when within +/- this of target
+    public static boolean READY_RUMBLE = true;           // vibrate gamepad 2 when auto-aim is locked AND flywheel is at speed
+    public static double READY_RUMBLE_HOLD_MS = 150.0;   // must stay ready this long before buzzing (ignores flicker)
+    public static int READY_RUMBLE_BLIPS = 2;            // number of short buzzes
 
     private VoltageSensor battery;
     private double flywheelIntegral = 0.0, batteryVolts = 12.0, flywheelPower = 0.0;
     private final ElapsedTime flywheelLoopTimer = new ElapsedTime();
     private final ElapsedTime batteryTimer = new ElapsedTime();
+    private final ElapsedTime readyHoldTimer = new ElapsedTime();
+    private boolean wasReadyToShoot = false;            // ready (aimed + at speed + gate closed) last loop
+    private boolean readyRumbleDone = false;            // already buzzed for this "ready" period
 
     // State variables
     private boolean isIntakeLiftUp = true;               // Default UP position
@@ -338,6 +344,25 @@ public class BioBuzzCentricRedWarriors extends LinearOpMode {
                     && smoothedTargetRPM >= currentTargetRPM
                     && Math.abs(currentTargetRPM - actualRPM1) <= READY_TOLERANCE_RPM;
 
+            // --- Ready-to-shoot alert (Gamepad 2 vibrates): auto-aim locked + flywheel at speed + gate still closed ---
+            boolean readyToShoot = isAutoAimEngaged
+                    && visionSubsystem.isTargetVisible()
+                    && visionSubsystem.isAimed()
+                    && shooterReady
+                    && !gamepad2.b;
+            if (readyToShoot && !wasReadyToShoot) {
+                readyHoldTimer.reset();                      // just became ready: start the hold timer
+                readyRumbleDone = false;
+            }
+            if (readyToShoot && !readyRumbleDone && readyHoldTimer.milliseconds() >= READY_RUMBLE_HOLD_MS) {
+                if (READY_RUMBLE) gamepad2.rumbleBlips(READY_RUMBLE_BLIPS);   // buzz ONCE per ready period
+                readyRumbleDone = true;
+            }
+            if (!readyToShoot && wasReadyToShoot) {
+                gamepad2.stopRumble();                       // no longer ready (shot taken / lost aim / gate open)
+            }
+            wasReadyToShoot = readyToShoot;
+
             // ==========================================
             // TELEMETRY
             // ==========================================
@@ -369,6 +394,7 @@ public class BioBuzzCentricRedWarriors extends LinearOpMode {
             telemetry.addData("Shooter Measured", "%.0f RPM | power %.0f%% (both motors) | battery %.2f V",
                     actualRPM1, flywheelPower * 100.0, batteryVolts);
             telemetry.addData("SHOOTER", shooterReady ? ">>> READY - at speed <<<" : "not ready (spinning up / recovering)");
+            telemetry.addData("OPEN GATE (G2 buzz)", readyToShoot ? ">>> AIMED + AT SPEED - OPEN GATE <<<" : "-");
 
             telemetry.update();
         }
