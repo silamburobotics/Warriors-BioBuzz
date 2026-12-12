@@ -4,6 +4,7 @@ import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
 import com.acmerobotics.roadrunner.Action;
+import com.acmerobotics.roadrunner.InstantAction;
 import com.acmerobotics.roadrunner.Pose2d;
 import com.acmerobotics.roadrunner.Vector2d;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
@@ -70,7 +71,7 @@ public class Auto1Red extends LinearOpMode {
     public static double F_FORWARD_1_IN = 6.0;         // flower intake forward (was 8, reduced 2")
     public static double F_WAIT_1_SEC = 2.0;
     public static double F_BACK_2_IN = 2.0;            // back after flower intake (was 15)
-    public static double F_SHIFT_RIGHT_2_IN = 42.0;    // final shift right (last move: final forward removed)
+    public static double F_SHIFT_RIGHT_2_IN = 36.0;    // final shift right (was 42, reduced 6"). Intake arms lift UP halfway
 
 
     private DcMotorEx shooter1;
@@ -184,8 +185,8 @@ public class Auto1Red extends LinearOpMode {
         moveAlongHeading(drive, F_FORWARD_1_IN);
         holdFlywheel(rpm, F_WAIT_1_SEC, "Waiting");
         moveAlongHeading(drive, -F_BACK_2_IN);
-        // liftUp removed (arms stay down)
-        shiftSideways(drive, -F_SHIFT_RIGHT_2_IN);                            // last move (no final forward)
+        shiftRightLiftingMidway(drive, F_SHIFT_RIGHT_2_IN,
+                intakeLiftLeft, intakeLiftRight);                             // last move: arms lift UP halfway through
 
         // Intake and flywheel keep running until the period ends.
         while (opModeIsActive()) {
@@ -195,6 +196,25 @@ public class Auto1Red extends LinearOpMode {
             telemetry.update();
             sleep(20);
         }
+    }
+
+    private void liftUp(Servo liftLeft, Servo liftRight) {
+        if (liftLeft != null && opModeIsActive()) liftLeft.setPosition(WarriorsConfig.INTAKE_LIFT_UP_POS);
+        if (liftRight != null && opModeIsActive()) liftRight.setPosition(WarriorsConfig.INTAKE_LIFT_UP_POS);
+    }
+
+    /** One smooth strafe RIGHT; the intake arms lift UP when half the distance is done (no stop in the middle). */
+    private void shiftRightLiftingMidway(MecanumDrive drive, double rightInches, Servo liftLeft, Servo liftRight) {
+        if (!opModeIsActive()) return;
+        Pose2d here = drive.localizer.getPose();
+        double heading = here.heading.toDouble();
+        runWithFlywheel(
+                drive.actionBuilder(here)
+                        .afterDisp(rightInches / 2.0, new InstantAction(() -> liftUp(liftLeft, liftRight)))
+                        .strafeTo(new Vector2d(
+                                here.position.x + rightInches * Math.sin(heading),
+                                here.position.y - rightInches * Math.cos(heading)))
+                        .build());
     }
 
     private void liftDown(Servo liftLeft, Servo liftRight) {
